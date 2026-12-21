@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from .agent import Agent
 from .llm import make_llm
 from .memory import MemoryStore
+from .certificates import CertificateEventStore
 
 class Msg(BaseModel):
     message: str
@@ -23,8 +24,12 @@ def create_app(db_path: str | None = None, llm=None) -> FastAPI:
     from .walrus import backend_from_env
     from .memwal_sink import memwal_from_env, Fanout
     from .tatum import tatum_from_env
-    store = MemoryStore(db_path or os.environ.get("STATEKEEPER_DB", "statekeeper.db"),
-                        _sink(backend_from_env(), memwal_from_env(), Fanout))
+    db_file = db_path or os.environ.get("STATEKEEPER_DB", "statekeeper.db")
+    store = MemoryStore(
+        db_file,
+        _sink(backend_from_env(), memwal_from_env(), Fanout)
+    )
+    certificates = CertificateEventStore(db_file)
     tatum = tatum_from_env()
     agent = Agent(store, llm or make_llm())
     app = FastAPI(title="StateKeeper")
@@ -49,6 +54,22 @@ def create_app(db_path: str | None = None, llm=None) -> FastAPI:
         if not store.forget(fact_id):
             raise HTTPException(404, "no active fact with that id")
         return {"ok": True}
+
+    @app.post("/api/certificates/events")
+    def record_certificate_event(event: dict):
+        try:
+            created = certificates.record(event)
+            return {"ok": True, "created": created}
+        except ValueError as exc:
+            raise HTTPException(400, str(exc))
+
+    @app.get("/api/certificates/latest")
+    def latest_certificates():
+        return {"events": certificates.latest_all()}
+
+    @app.get("/api/certificates/{domain}/history")
+    def certificate_history(domain: str):
+        return {"domain": domain, "events": certificates.history(domain)}
 
     @app.get("/api/onchain/{object_id}")
     def onchain(object_id: str):
