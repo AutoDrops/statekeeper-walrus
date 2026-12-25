@@ -15,6 +15,9 @@ def sample_event(event_id="event-001", domain="example.com",
         "risk_score": risk_score,
         "issuer": "Example CA",
         "miner_rank": 12,
+        "miner_id": "6292",
+        "miner_name": "TLS miner",
+        "signal_hash": "0xsignal",
         "cost_usd": 0.01,
         "receipt_hash": "abc123",
         "verification_source": "telegraph-specialist",
@@ -32,7 +35,13 @@ def test_record_certificate_event(tmp_path):
 
     assert len(history) == 1
     assert history[0]["event_id"] == "event-001"
+    assert history[0]["miner_id"] == "6292"
+    assert history[0]["miner_name"] == "TLS miner"
+    assert history[0]["signal_hash"] == "0xsignal"
     assert history[0]["status"] == "OK"
+    assert history[0]["miner_id"] == "6292"
+    assert history[0]["miner_name"] == "TLS miner"
+    assert history[0]["signal_hash"] == "0xsignal"
 
 
 def test_duplicate_event_is_not_recorded_twice(tmp_path):

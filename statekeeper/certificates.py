@@ -24,11 +24,30 @@ class CertificateEventStore:
                 risk_score REAL,
                 issuer TEXT,
                 miner_rank TEXT,
+                miner_id TEXT,
+                miner_name TEXT,
+                signal_hash TEXT,
                 cost_usd REAL,
                 receipt_hash TEXT,
                 verification_source TEXT NOT NULL
             )
         """)
+
+        existing_columns = {
+            row["name"] for row in self.db.execute(
+                "PRAGMA table_info(certificate_events)"
+            )
+        }
+
+        for column, definition in (
+            ("miner_id", "TEXT"),
+            ("miner_name", "TEXT"),
+            ("signal_hash", "TEXT"),
+        ):
+            if column not in existing_columns:
+                self.db.execute(
+                    f"ALTER TABLE certificate_events ADD COLUMN {column} {definition}"
+                )
 
         self.db.execute("""
             CREATE INDEX IF NOT EXISTS idx_certificate_domain_checked
@@ -58,9 +77,10 @@ class CertificateEventStore:
                 INSERT INTO certificate_events (
                     event_id, domain, status, checked_at, valid_to,
                     days_remaining, risk_level, risk_score, issuer,
-                    miner_rank, cost_usd, receipt_hash, verification_source
+                    miner_rank, miner_id, miner_name, signal_hash,
+                    cost_usd, receipt_hash, verification_source
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 event["event_id"],
                 event["domain"].strip().lower(),
@@ -72,6 +92,9 @@ class CertificateEventStore:
                 event.get("risk_score"),
                 event.get("issuer"),
                 str(event["miner_rank"]) if event.get("miner_rank") is not None else None,
+                event.get("miner_id"),
+                event.get("miner_name"),
+                event.get("signal_hash"),
                 event.get("cost_usd"),
                 event.get("receipt_hash"),
                 event["verification_source"],
